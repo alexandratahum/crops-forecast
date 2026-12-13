@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="String beans">
+  <rect width="240" height="180" rx="18" fill="#eef9ec"/>
+  <path d="M52 49c56 13 78 65 128 82" fill="none" stroke="#5aa94a" stroke-width="16" stroke-linecap="round"/>
+  <path d="M59 58c44 19 74 15 119 68" fill="none" stroke="#86c66f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M82 68c-23-10-31-24-25-36 19 4 30 14 25 36zm50 29c-21-13-27-27-19-38 18 6 27 17 19 38zm38 18c18-19 35-22 43-12-9 17-24 23-43 12z" fill="#63a64d"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Eggplant">
+  <rect width="240" height="180" rx="18" fill="#f7f3ff"/>
+  <path d="M155 47c-31-10-80 24-91 68-8 32 17 48 46 38 47-16 73-73 45-106z" fill="#74418f"/>
+  <path d="M150 48c-12-12-29-15-45-9l14 25 31-16z" fill="#4d963e"/>
+  <path d="M154 44c8-10 15-14 26-16" fill="none" stroke="#3d7a32" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="91" cy="124" rx="12" ry="24" fill="#9871aa" opacity=".45" transform="rotate(35 91 124)"/>
+</svg>

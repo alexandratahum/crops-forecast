@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ceb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Crop Price Advisory{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="phone-layout">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard.index') }}" aria-label="Crop Advisory">
+      <svg class="brand-leaf" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20.8 3.2C14.2 3.4 8.7 5.2 5.7 9.1c-2.3 3-2 6.7.3 8.9 2.2-4.6 5.7-8.2 10.5-10.8-4.2 3.1-7.1 6.7-8.8 10.9 2.6 1.1 5.6.4 7.6-1.7 3.3-3.4 4.1-8.2 5.5-13.2Z"/>
+      </svg>
+      <span>Crop Advisory</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">{{ common_t.menu }}</button>
+    <nav id="primary-navigation">
+      <a href="{{ url_for('dashboard.language', lang='bis') }}">Bisaya</a>
+      <a href="{{ url_for('dashboard.language', lang='en') }}">English</a>
+      <a href="{{ url_for('dashboard.index') }}" aria-label="Back to dashboard">← Dashboard</a>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('records.index') }}">Records</a>
+        <a href="{{ url_for('dashboard.report') }}">Report</a>
+        <a href="{{ url_for('auth.logout') }}">Logout</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Login</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">{% block content %}{% endblock %}</main>
+  {% block scripts %}{% endblock %}
+  <script>
+    const menuToggle = document.querySelector(".menu-toggle");
+    const primaryNavigation = document.querySelector("#primary-navigation");
+    menuToggle.addEventListener("click", () => {
+      const expanded = menuToggle.getAttribute("aria-expanded") === "true";
+      menuToggle.setAttribute("aria-expanded", String(!expanded));
+      primaryNavigation.classList.toggle("is-open", !expanded);
+    });
+  </script>
+</body>
+</html>

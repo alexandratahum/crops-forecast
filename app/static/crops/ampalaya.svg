@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Ampalaya">
+  <rect width="240" height="180" rx="18" fill="#edf8ed"/>
+  <path d="M92 36c31-18 78 4 85 47 7 49-27 76-66 72-43-4-68-48-48-86 7-14 16-24 29-33z" fill="#66a84c"/>
+  <path d="M99 49c-18 20-20 66 8 84m31-91c-19 27-13 62 10 91m-78-67c24 8 55 8 103-5" fill="none" stroke="#8bc56a" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="116" cy="91" r="8" fill="#f1edc7" opacity=".8"/>
+  <circle cx="139" cy="106" r="7" fill="#f1edc7" opacity=".8"/>
+</svg>

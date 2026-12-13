@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="records-heading">
+  <h1>{{ t.page_title }}</h1>
+  <div class="records-actions">
+    <a class="button" href="{{ url_for('records.upload') }}">{{ t.upload }}</a>
+    <a class="button button-secondary" href="{{ url_for('records.template') }}">{{ t.download_template }}</a>
+    <a class="button button-secondary" href="{{ url_for('dashboard.settings') }}">{{ t.settings_title }}</a>
+  </div>
+</header>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  {% if message == 'retrain_reminder' %}
+  <aside class="retrain-banner" role="status">
+    <span>{{ t.retrain }}</span>
+    <a class="button" href="{{ url_for('dashboard.report') }}">{{ t.models }}</a>
+  </aside>
+  {% elif message == 'duplicate_record' %}
+  <aside class="records-notice error" role="alert">
+    {{ t.duplicate_message }}
+    {% if duplicate_record %}
+    <a href="#record-{{ duplicate_record.id }}">{{ t.edit }} #{{ duplicate_record.id }}</a>
+    {% endif %}
+  </aside>
+  {% else %}
+  <aside class="records-notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</aside>
+  {% endif %}
+{% endfor %}
+
+<section class="quality-section" aria-labelledby="quality-title">
+  <h2 id="quality-title">{{ t.quality_title }}</h2>
+  <p class="quality-explanation">{{ t.status_explanation }}</p>
+  <div class="quality-grid">
+    {% for summary in summaries %}
+    <article class="quality-card">
+      <header>
+        <h3>{{ summary.crop.name_bisaya if lang == 'bis' else summary.crop.name_en }}</h3>
+        <span class="status-badge {{ summary.badge_class }}">{{ summary.status }}</span>
+      </header>
+      <p class="quality-count"><strong>{{ summary.progress }}</strong> {{ t.weeks_recorded }}; {{ summary.minimum_weeks }} {{ t.minimum_needed }}</p>
+      <dl>
+        <div><dt>{{ t.first_week }}</dt><dd>{{ summary.first_week.isoformat() if summary.first_week else "—" }}</dd></div>
+        <div><dt>{{ t.last_week }}</dt><dd>{{ summary.last_week.isoformat() if summary.last_week else "—" }}</dd></div>
+        <div><dt>{{ t.missing_weeks }}</dt><dd>{{ summary.missing|length }}</dd></div>
+        <div><dt>{{ t.duplicates_blocked }}</dt><dd>{{ summary.duplicate_count }}</dd></div>
+        <div><dt>{{ t.flagged_values }}</dt><dd>{{ summary.flagged_count }}</dd></div>
+      </dl>
+      {% if summary.missing %}
+      <details class="missing-weeks">
+        <summary>{{ t.missing_list }} ({{ summary.missing|length }})</summary>
+        <ul>
+          {% for missing_week in summary.missing %}
+          <li>
+            <time datetime="{{ missing_week.isoformat() }}">{{ missing_week.isoformat() }}</time>
+            <a href="{{ url_for('records.index', add_crop=summary.crop.id, week=missing_week.isoformat()) }}#add-price">{{ t.add_week }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+      <form method="post" action="{{ url_for('records.fill_gaps', crop_id=summary.crop.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button-secondary" type="submit">{{ t.fill_gaps }}</button>
+      </form>
+    </article>
+    {% else %}
+    <p>{{ t.no_records }}</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="form-card filter-card">
+  <h2>{{ t.filter_title }}</h2>
+  <form method="get" class="records-filter">
+    <label>{{ t.search_crop }}<input name="search" value="{{ request.args.get('search','') }}"></label>
+    <label>{{ t.crop }}<select name="crop">
+      <option value="">{{ t.all }}</option>
+      {% for crop in crops %}
+      <option value="{{ crop.id }}" {% if selected_filter_crop_id == crop.id %}selected{% endif %}>
+        {{ crop.name_bisaya if lang == 'bis' else crop.name_en }}
+      </option>
+      {% endfor %}
+    </select></label>
+    <input type="hidden" name="view" value="{{ selected_filter }}">
+    <button type="submit">{{ t.apply_filter }}</button>
+  </form>
+  <nav class="filter-chips" aria-label="{{ t.filter_title }}">
+    {% for key, label in [('all',t.all),('flagged',t.flagged_only),('missing',t.missing_filter),('filled',t.filled_filter)] %}
+    <a class="{% if selected_filter == key %}active{% endif %}"
+       href="{{ url_for('records.index', crop=request.args.get('crop'), search=request.args.get('search'), view=key) }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</section>
+
+<section class="form-card add-card" id="add-price">
+  <h2>{{ t.add_title }}</h2>
+  <form method="post" action="{{ url_for('records.add') }}" class="add-record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ t.crop }}<select name="crop_id" required>
+      {% for crop in crops %}
+      <option value="{{ crop.id }}" {% if selected_crop_id == crop.id %}selected{% endif %}>
+        {{ crop.name_bisaya if lang == 'bis' else crop.name_en }}
+      </option>
+      {% endfor %}
+    </select></label>
+    <label>{{ t.week }}<input class="week-input" type="date" name="week_start_date" value="{{ add_week }}" required>
+      <small class="week-number" aria-live="polite"></small>
+    </label>
+    <label>{{ t.price }}<span class="price-input"><span aria-hidden="true">₱</span><input type="number" name="price_per_kg" min="0.01" step="0.01" inputmode="decimal" required></span></label>
+    <label>{{ t.source }}<select name="source" required>
+      <option value="MAO">{{ t.source_mao }}</option>
+      <option value="DA_Bantay_Presyo">{{ t.source_bantay }}</option>
+      <option value="DA_Caraga">{{ t.source_caraga }}</option>
+    </select></label>
+    <button type="submit">{{ t.add }}</button>
+  </form>
+</section>
+
+<section class="records-list-section">
+  <h2>{{ t.records }} ({{ records|length }})</h2>
+  <div class="record-cards">
+    {% for item in records %}
+    {% set record = item.record %}
+    <article class="record-card" id="record-{{ record.id }}">
+      <h3>{{ record.crop.name_bisaya if lang == 'bis' else record.crop.name_en }}</h3>
+      <dl>
+        <div><dt>{{ t.week }}</dt><dd>{{ record.week_start_date.isoformat() }}</dd></div>
+        <div><dt>{{ t.price }}</dt><dd>₱{{ "%.2f"|format(record.price_per_kg) }}</dd></div>
+        <div><dt>{{ t.source }}</dt><dd>{{ item.source_label }}</dd></div>
+      </dl>
+      <div class="record-badges">
+        {% if 'missing' in item.flags %}<span class="row-badge warning">{{ t.missing_before }}</span>{% endif %}
+        {% if 'unusual' in item.flags %}<span class="row-badge danger-badge">{{ t.unusual_value }}</span>{% endif %}
+        {% if record.is_filled %}<span class="row-badge filled-badge">{{ t.filled_gap }}</span>{% endif %}
+      </div>
+      <div class="record-actions">
+        <details {% if selected_record_id == record.id %}open{% endif %}>
+          <summary class="button button-secondary">{{ t.edit }}</summary>
+          <form method="post" action="{{ url_for('records.edit', record_id=record.id) }}" class="record-edit-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>{{ t.week }}<input type="date" name="week_start_date" value="{{ record.week_start_date.isoformat() }}" required></label>
+            <label>{{ t.price }}<input type="number" name="price_per_kg" value="{{ "%.2f"|format(record.price_per_kg) }}" min="0.01" step="0.01" required></label>
+            <label>{{ t.source }}<select name="source" required>
+              <option value="MAO" {% if record.source == 'MAO' %}selected{% endif %}>{{ t.source_mao }}</option>
+              <option value="DA_Bantay_Presyo" {% if record.source == 'DA_Bantay_Presyo' %}selected{% endif %}>{{ t.source_bantay }}</option>
+              <option value="DA_Caraga" {% if record.source == 'DA_Caraga' %}selected{% endif %}>{{ t.source_caraga }}</option>
+            </select></label>
+            <button type="submit">{{ t.save }}</button>
+          </form>
+        </details>
+        <form method="post" action="{{ url_for('records.delete', record_id=record.id) }}" class="delete-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="button" class="danger delete-trigger">{{ t.delete }}</button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <p>{{ t.no_records }}</p>
+    {% endfor %}
+  </div>
+
+  <div class="table-wrap records-table-wrap">
+    <table class="records-table">
+      <thead><tr><th>{{ t.crop }}</th><th>{{ t.week }}</th><th>{{ t.price }}</th><th>{{ t.source }}</th><th>{{ t.records }}</th></tr></thead>
+      <tbody>
+      {% for item in records %}
+      {% set record = item.record %}
+      <tr id="table-record-{{ record.id }}">
+        <td>{{ record.crop.name_bisaya if lang == 'bis' else record.crop.name_en }}</td>
+        <td>{{ record.week_start_date.isoformat() }}
+          {% if 'missing' in item.flags %}<span class="row-badge warning">{{ t.missing_before }}</span>{% endif %}
+        </td>
+        <td>₱{{ "%.2f"|format(record.price_per_kg) }}
+          {% if 'unusual' in item.flags %}<span class="row-badge danger-badge">{{ t.unusual_value }}</span>{% endif %}
+        </td>
+        <td>{{ item.source_label }}{% if record.is_filled %}<span class="row-badge filled-badge">{{ t.filled_gap }}</span>{% endif %}</td>
+        <td><div class="record-actions">
+          <details {% if selected_record_id == record.id %}open{% endif %}>
+            <summary class="button button-secondary">{{ t.edit }}</summary>
+            <form method="post" action="{{ url_for('records.edit', record_id=record.id) }}" class="record-edit-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label>{{ t.week }}<input type="date" name="week_start_date" value="{{ record.week_start_date.isoformat() }}" required></label>
+              <label>{{ t.price }}<input type="number" name="price_per_kg" value="{{ "%.2f"|format(record.price_per_kg) }}" min="0.01" step="0.01" required></label>
+              <label>{{ t.source }}<select name="source" required>
+                <option value="MAO" {% if record.source == 'MAO' %}selected{% endif %}>{{ t.source_mao }}</option>
+                <option value="DA_Bantay_Presyo" {% if record.source == 'DA_Bantay_Presyo' %}selected{% endif %}>{{ t.source_bantay }}</option>
+                <option value="DA_Caraga" {% if record.source == 'DA_Caraga' %}selected{% endif %}>{{ t.source_caraga }}</option>
+              </select></label>
+              <button type="submit">{{ t.save }}</button>
+            </form>
+          </details>
+          <form method="post" action="{{ url_for('records.delete', record_id=record.id) }}" class="delete-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="button" class="danger delete-trigger">{{ t.delete }}</button>
+          </form>
+        </div></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<dialog class="delete-dialog" aria-labelledby="delete-dialog-title">
+  <form method="dialog">
+    <h2 id="delete-dialog-title">{{ t.confirm_delete }}</h2>
+    <div><button value="cancel" class="button-secondary">{{ t.cancel }}</button><button value="confirm" class="danger">{{ t.delete }}</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+const deleteDialog = document.querySelector(".delete-dialog");
+let pendingDeleteForm;
+document.querySelectorAll(".delete-trigger").forEach(button => {
+  button.addEventListener("click", () => {
+    pendingDeleteForm = button.closest("form");
+    deleteDialog.showModal();
+  });
+});
+deleteDialog.addEventListener("close", () => {
+  if (deleteDialog.returnValue === "confirm" && pendingDeleteForm) pendingDeleteForm.requestSubmit();
+});
+document.querySelectorAll(".week-input").forEach(input => {
+  const output = input.parentElement.querySelector(".week-number");
+  const updateWeek = () => {
+    if (!input.value) { output.textContent = ""; return; }
+    const selected = new Date(`${input.value}T00:00:00Z`);
+    const monday = new Date(selected);
+    monday.setUTCDate(selected.getUTCDate() - ((selected.getUTCDay() + 6) % 7));
+    const thursday = new Date(monday);
+    thursday.setUTCDate(monday.getUTCDate() + 3);
+    const isoYear = thursday.getUTCFullYear();
+    const weekOne = new Date(Date.UTC(isoYear, 0, 4));
+    weekOne.setUTCDate(weekOne.getUTCDate() - ((weekOne.getUTCDay() + 6) % 7));
+    const weekNumber = Math.floor((monday - weekOne) / 604800000) + 1;
+    output.textContent = `{{ t.week_hint }} ${weekNumber}, ${isoYear}`;
+  };
+  input.addEventListener("input", updateWeek);
+  updateWeek();
+});
+</script>
+{% endblock %}

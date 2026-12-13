@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Models and Accuracy Report</h1>
+<form method="post" action="{{ url_for('dashboard.train_models') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Train / Retrain Models</button></form>
+<a class="button" href="{{ url_for('dashboard.report_csv') }}">Export CSV</a>
+<div class="table-wrap"><table class="accuracy-report-table"><thead><tr><th>Crop ID</th><th>Horizon</th><th>XGB MAE</th><th>XGB RMSE</th><th>XGB MAPE</th><th>Naive MAE</th><th>Beat Baseline</th><th>Wilcoxon p</th></tr></thead>
+<tbody>{% for run in runs %}<tr><td>{{ run.crop_id }}</td><td>{{ run.horizon_weeks }}</td><td>{{ "%.3f"|format(run.xgb_mae or 0) }}</td><td>{{ "%.3f"|format(run.xgb_rmse or 0) }}</td><td>{{ "%.2f"|format(run.xgb_mape or 0) }}%</td><td>{{ "%.3f"|format(run.naive_mae or 0) }}</td><td>{% if run.beats_baseline %}<span class="badge">Yes</span>{% else %}No{% endif %}</td><td>{{ "%.4f"|format(run.wilcoxon_p_value or 1) }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

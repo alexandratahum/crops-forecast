@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading">
+  <h1>{{ t.title }}</h1>
+  <p>{{ t.subtitle }}</p>
+</div>
+<section class="crop-picker" aria-label="{{ t.choose_crop }}">
+  {% for item in crops %}
+  {% set crop_key = item.name_en|lower|replace(' ','-') %}
+  {% if item.name_en == 'String beans' %}
+    {% set crop_key = 'string-beans' %}
+  {% endif %}
+  <a class="crop-card {% if crop and item.id == crop.id %}selected{% endif %}"
+     href="{{ url_for('dashboard.index', crop=item.id, horizon=horizon) }}"
+     aria-current="{% if crop and item.id == crop.id %}true{% endif %}">
+    <img src="{{ url_for('static', filename='crops/' ~ crop_key ~ '.jpg') }}"
+         alt="{{ item.name_bisaya if lang == 'bis' else item.name_en }}">
+    <strong>{{ item.name_bisaya if lang == 'bis' else item.name_en }}</strong>
+  </a>
+  {% endfor %}
+</section>
+<form class="selectors" method="get">
+  <label>{{ t.choose_crop }}
+    <select name="crop">
+      {% for item in crops %}
+      <option value="{{ item.id }}" {% if crop and item.id == crop.id %}selected{% endif %}>
+        {{ item.name_bisaya if lang == 'bis' else item.name_en }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <fieldset class="forecast-period"><legend>{{ t.horizon }}</legend>
+    {% for h in range(1,5) %}
+    <label class="period-option">
+      <input type="radio" name="horizon" value="{{ h }}" {% if h == horizon %}checked{% endif %}>
+      <span>{{ t.period_options[h - 1] }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <button class="forecast-submit" type="submit">Ok</button>
+</form>
+{% if forecast %}
+<section class="advice-card {{ forecast.code|lower }}">
+  {% if forecast.code == 'RISE' %}
+  <div class="advice-heading"><span class="advice-arrow" aria-hidden="true">↑</span><strong>{{ t.rise_label }}</strong></div>
+  {% elif forecast.code == 'FALL' %}
+  <div class="advice-heading"><span class="advice-arrow" aria-hidden="true">↓</span><strong>{{ t.fall_label }}</strong></div>
+  {% endif %}
+  <h2>{{ forecast.message }}</h2>
+  {% if forecast.volatile %}<p class="caution">{{ forecast.volatile_message }}</p>{% endif %}
+</section>
+<section class="metrics">
+  <div class="metric-card"><span>{{ t.latest }}</span><strong>₱{{ "%.2f"|format(forecast.latest) }}</strong></div>
+  <div class="metric-card forecast-metric"><span>{{ t.forecast }}</span><strong>₱{{ "%.2f"|format(forecast.predicted) }}</strong></div>
+  <div class="metric-card change-metric {% if forecast.change >= 0 %}positive{% else %}negative{% endif %}"><span>{{ t.change }}</span><strong>{{ "%+.2f"|format(forecast.change) }}%</strong></div>
+</section>
+{% else %}
+<p class="forecast-pending">{{ t.forecast_unavailable }}</p>
+{% if history %}
+<section class="metrics">
+  <div class="metric-card"><span>{{ t.observed_price }}</span><strong>₱{{ "%.2f"|format(history[-1].price) }}</strong></div>
+</section>
+{% endif %}
+{% endif %}
+{% if history %}<div class="chart-card"><canvas id="priceChart" aria-label="Price history chart"></canvas></div>{% endif %}
+<section class="help"><h2>{{ t.help_title }}</h2><p>{{ t.help_text }}</p></section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const history = {{ history|tojson }};
+const forecast = {{ forecast|tojson }};
+const canvas = document.getElementById("priceChart");
+if (canvas && history.length) {
+  const labels = history.map(x => x.date);
+  const values = history.map(x => x.price);
+  const historyValues = values.slice();
+  let forecastLabels = [];
+  let forecastValues = [];
+  if (forecast) {
+    labels.push(forecast.target_date);
+    forecastLabels = labels;
+    forecastValues = new Array(labels.length).fill(null);
+    forecastValues[forecastValues.length - 2] = values[values.length - 1];
+    forecastValues[forecastValues.length - 1] = forecast.predicted;
+  }
+  new Chart(canvas, {type:"line", data:{labels,datasets:[
+    {label:"PHP/kg",data:forecast ? [...historyValues,null] : historyValues,borderColor:"#174b7b",backgroundColor:"rgba(23,75,123,.08)",tension:.25,fill:true,pointRadius:2},
+    {label:"Forecast",data:forecastValues,borderColor:"#d49a32",backgroundColor:"#d49a32",tension:.25,pointRadius:5,pointStyle:"circle",borderWidth:3}
+  ]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true},tooltip:{enabled:true}},scales:{y:{beginAtZero:false}}}});
+}
+</script>
+{% endblock %}

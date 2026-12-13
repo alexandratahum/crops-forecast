@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="records-heading">
+  <h1>{{ t.settings_title }}</h1>
+  <a class="button button-secondary" href="{{ url_for('records.index') }}">{{ t.back_to_records }}</a>
+</header>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<aside class="records-notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</aside>
+{% endfor %}
+<form method="post" class="form-card settings-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>{{ t.advisory_threshold }}<input name="advisory_threshold_pct" type="number" min="0" max="100" step="0.1" value="{{ threshold }}" required></label>
+  <label>{{ t.volatility_limit }}<input name="volatility_limit" type="number" min="0" max="1" step="0.01" value="{{ volatility }}" required></label>
+  <label>{{ t.minimum_weeks_setting }}<input name="minimum_weeks" type="number" min="1" max="5200" step="1" value="{{ minimum_weeks }}" required></label>
+  <small>{{ t.minimum_weeks_help }}</small>
+  <label>{{ t.jump_threshold_setting }}<input name="jump_threshold_pct" type="number" min="0" max="10000" step="0.1" value="{{ jump_threshold }}" required></label>
+  <small>{{ t.jump_assumption }}</small>
+  <label>{{ t.fill_gap_setting }}<input name="fill_gap_weeks" type="number" min="0" max="52" step="1" value="{{ fill_gap_weeks }}" required></label>
+  <label class="checkbox-label"><input type="checkbox" name="auto_retrain" value="true" {% if auto_retrain %}checked{% endif %}>{{ t.auto_retrain_setting }}</label>
+  <button type="submit">{{ t.save_settings }}</button>
+</form>
+<section class="form-card">
+  <h2>{{ t.add_crop }}</h2>
+  <form method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="advisory_threshold_pct" value="{{ threshold }}">
+    <input type="hidden" name="volatility_limit" value="{{ volatility }}">
+    <input type="hidden" name="minimum_weeks" value="{{ minimum_weeks }}">
+    <input type="hidden" name="jump_threshold_pct" value="{{ jump_threshold }}">
+    <input type="hidden" name="fill_gap_weeks" value="{{ fill_gap_weeks }}">
+    {% if auto_retrain %}<input type="hidden" name="auto_retrain" value="true">{% endif %}
+    <label>{{ t.english_crop_name }}<input name="crop_name" maxlength="80" required></label>
+    <label>{{ t.bisaya_crop_name }}<input name="crop_name_bisaya" maxlength="80" required></label>
+    <button type="submit">{{ t.add_crop }}</button>
+  </form>
+</section>
+<section class="form-card">
+  <h2>{{ t.crop_list }}</h2>
+  <ul class="crop-list">{% for crop in crops %}<li>{{ crop.name_en }} / {{ crop.name_bisaya }}</li>{% endfor %}</ul>
+</section>
+{% endblock %}

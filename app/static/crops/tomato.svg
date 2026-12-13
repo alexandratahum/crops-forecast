@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Tomato">
+  <rect width="240" height="180" rx="18" fill="#fff7ed"/>
+  <path d="M120 44c-35-24-72 5-68 45 4 45 68 70 68 70s64-25 68-70c4-40-33-69-68-45z" fill="#e63b32"/>
+  <path d="M120 50l-5-27 18 20 20-15-8 25 27 7-30 9-22-19z" fill="#4e9b45"/>
+  <circle cx="92" cy="85" r="7" fill="#ff8177" opacity=".7"/>
+  <circle cx="150" cy="96" r="6" fill="#ff8177" opacity=".7"/>
+</svg>

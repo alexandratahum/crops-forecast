@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="login-layout">
+  <img class="login-background" src="{{ url_for('static', filename='crops/filipino-farmer.jpg') }}"
+       alt="A Filipino farmer working in a rice field in Bohol">
+  <div class="login-form-panel">
+    <h1>Login</h1>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

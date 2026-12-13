@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="records-heading">
+  <h1>{{ t.upload }}</h1>
+  <a class="button button-secondary" href="{{ url_for('records.index') }}">{{ t.records }}</a>
+</header>
+<section class="form-card upload-card">
+  <p>{{ t.required_columns }}: <code>crop, week_start_date, price_per_kg, source</code></p>
+  <p><a href="{{ url_for('records.template') }}">{{ t.download_template }}</a></p>
+  <form method="post" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ t.choose_csv }}<input type="file" name="file" accept=".csv,text/csv" required></label>
+    <button type="submit">{{ t.preview }}</button>
+  </form>
+</section>
+{% for error in errors %}
+<aside class="records-notice error" role="alert">{{ t.get(error, error) }}</aside>
+{% endfor %}
+{% if preview %}
+<section class="form-card upload-preview">
+  <h2>{{ t.csv_preview }}</h2>
+  <p>{{ preview|selectattr('valid')|list|length }} {{ t.valid_rows }} ·
+    {{ preview|rejectattr('valid')|list|length }} {{ t.invalid_rows }}</p>
+  <div class="table-wrap">
+    <table class="preview-table">
+      <thead><tr><th>{{ t.row }}</th><th>{{ t.crop }}</th><th>{{ t.week }}</th><th>{{ t.price }}</th><th>{{ t.source }}</th><th>{{ t.reason }}</th></tr></thead>
+      <tbody>
+      {% for row in preview %}
+      <tr class="{% if row.valid %}valid-row{% else %}invalid-row{% endif %}">
+        <td>{{ row.row }}</td><td>{{ row.crop }}</td><td>{{ row.week_start_date }}</td>
+        <td>{{ row.price_per_kg }}</td><td>{{ row.source }}</td>
+        <td>{% if row.errors %}{% for reason in row.errors %}{{ t.get(reason, reason) }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="upload-actions">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="confirm" value="save">
+      <input type="hidden" name="preview_data" value="{{ preview_data }}">
+      <button type="submit">{{ t.save_valid }}</button>
+    </form>
+    <a class="button button-secondary" href="{{ url_for('records.index') }}">{{ t.cancel }}</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
