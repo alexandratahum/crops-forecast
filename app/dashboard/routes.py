@@ -3,11 +3,20 @@ import io
 from datetime import date, timedelta
 from pathlib import Path
 import pandas as pd
-from flask import render_template, request, redirect, url_for, session, Response, flash
+from flask import abort, current_app, render_template, request, redirect, url_for, session, Response, flash, send_from_directory
 from flask_login import current_user
+from sqlalchemy.exc import SQLAlchemyError
 from . import dashboard_bp
-from ..models import db, Crop, PriceRecord, Setting, ModelRun, User, PRICE_SOURCES
+from ..models import db, Crop, PriceRecord, Setting, ModelRun, Forecast, AuditLog, User, PRICE_SOURCES
 from ..auth import admin_required
+from ..crop_photos import (
+    MAX_CROP_PHOTO_BYTES,
+    CropPhotoLookupError,
+    CropPhotoValidationError,
+    fetch_crop_photo,
+    remove_crop_photo,
+    store_uploaded_crop_photo,
+)
 from ..prediction.predict import predict_next
 from ..config import BASE_DIR
 from ..advisory.rules import get_advisory, is_volatile
@@ -21,7 +30,7 @@ def index():
     crops = Crop.query.filter_by(is_active=True).all()
     crop_id = request.args.get("crop", type=int) or (crops[0].id if crops else None)
     horizon = request.args.get("horizon", 1, type=int)
-    crop = db.session.get(Crop, crop_id) if crop_id else None
+    crop = Crop.query.filter_by(id=crop_id, is_active=True).first() if crop_id else None
     forecast = None
     history = []
     sources = []
@@ -70,6 +79,14 @@ def language(lang):
     if lang in ("bis", "en"):
         session["language"] = lang
     return redirect(request.referrer or url_for("dashboard.index"))
+
+
+@dashboard_bp.route("/crop-photos/<int:crop_id>")
+def crop_photo(crop_id):
+    crop = db.session.get(Crop, crop_id)
+    if crop is None or not crop.photo_filename:
+        abort(404)
+    return send_from_directory(current_app.config["CROP_IMAGE_DIR"], crop.photo_filename)
 
 
 @dashboard_bp.route("/admin")
@@ -122,6 +139,8 @@ def settings():
     lang = session.get("language", "bis")
     t = {**TRANSLATIONS[lang], **RECORDS_TRANSLATIONS[lang]}
     if request.method == "POST":
+        created_crop = None
+        crop_error = None
         try:
             values = {
                 "advisory_threshold_pct": (float(request.form["advisory_threshold_pct"]), 0, 100),
@@ -147,23 +166,63 @@ def settings():
             crop_name = request.form.get("crop_name", "").strip()
             bis_name = request.form.get("crop_name_bisaya", "").strip()
             if crop_name or bis_name:
-                if not crop_name or not bis_name:
+                if not crop_name or not bis_name or len(crop_name) > 80 or len(bis_name) > 80:
                     raise ValueError
-                db.session.add(Crop(
-                    name_en=crop_name, name_bisaya=bis_name, unit="PHP/kg", is_active=True
-                ))
+                duplicate = Crop.query.filter(
+                    db.func.lower(Crop.name_en) == crop_name.casefold()
+                ).first()
+                if duplicate:
+                    crop_error = t["crop_duplicate"]
+                    raise ValueError
+                created_crop = Crop(
+                    name_en=crop_name,
+                    name_bisaya=bis_name,
+                    unit="PHP/kg",
+                    is_active=True,
+                )
+                db.session.add(created_crop)
             db.session.commit()
-            flash(t["settings_saved"], "success")
         except (KeyError, TypeError, ValueError):
             db.session.rollback()
-            flash(t["invalid_settings"], "error")
+            flash(crop_error or t["invalid_settings"], "error")
+        else:
+            flash(t["settings_saved"], "success")
+            if created_crop:
+                image_dir = Path(current_app.config["CROP_IMAGE_DIR"])
+                try:
+                    photo = fetch_crop_photo(created_crop.name_en, created_crop.id, image_dir)
+                except CropPhotoLookupError as error:
+                    current_app.logger.warning(
+                        "Could not find an openly licensed photo for crop id %s: %s",
+                        created_crop.id,
+                        error,
+                    )
+                    flash(t["crop_photo_missing"], "warning")
+                except OSError:
+                    current_app.logger.exception(
+                        "Could not save an automatically sourced photo for crop id %s",
+                        created_crop.id,
+                    )
+                    flash(t["crop_photo_failed"], "warning")
+                else:
+                    created_crop.photo_filename = photo.filename
+                    created_crop.photo_attribution = photo.attribution
+                    created_crop.photo_license = photo.license
+                    created_crop.photo_source_url = photo.source_url
+                    try:
+                        db.session.commit()
+                    except SQLAlchemyError:
+                        db.session.rollback()
+                        remove_crop_photo(photo.filename, image_dir)
+                        raise
+                    flash(t["crop_photo_added"], "success")
     threshold = Setting.query.filter_by(key="advisory_threshold_pct").first()
     volatility = Setting.query.filter_by(key="volatility_limit").first()
     minimum_weeks = Setting.query.filter_by(key="minimum_weeks").first()
     jump_threshold = Setting.query.filter_by(key="jump_threshold_pct").first()
     fill_gap_weeks = Setting.query.filter_by(key="fill_gap_weeks").first()
     auto_retrain = Setting.query.filter_by(key="auto_retrain").first()
-    crops = Crop.query.all()
+    crops = Crop.query.order_by(Crop.is_active.desc(), Crop.name_en).all()
     return render_template("settings.html", threshold=threshold.value if threshold else "5.0",
                            volatility=volatility.value if volatility else "0.15",
                            minimum_weeks=minimum_weeks.value if minimum_weeks else "104",
@@ -171,6 +230,118 @@ def settings():
                            fill_gap_weeks=fill_gap_weeks.value if fill_gap_weeks else "2",
                            auto_retrain=auto_retrain.value == "true" if auto_retrain else False,
                            crops=crops, t=t)
+
+
+@dashboard_bp.route("/admin/crops/<int:crop_id>/edit", methods=["POST"])
+@admin_required
+def edit_crop(crop_id):
+    lang = session.get("language", "bis")
+    t = {**TRANSLATIONS[lang], **RECORDS_TRANSLATIONS[lang]}
+    if request.content_length and request.content_length > MAX_CROP_PHOTO_BYTES + 64 * 1024:
+        flash(t["crop_photo_too_large"], "error")
+        return redirect(url_for("dashboard.settings"))
+    crop = db.session.get(Crop, crop_id)
+    if crop is None:
+        flash(t["crop_missing"], "error")
+        return redirect(url_for("dashboard.settings"))
+
+    name_en = request.form.get("crop_name", "").strip()
+    name_bisaya = request.form.get("crop_name_bisaya", "").strip()
+    if not name_en or not name_bisaya or len(name_en) > 80 or len(name_bisaya) > 80:
+        flash(t["invalid_crop"], "error")
+        return redirect(url_for("dashboard.settings"))
+    duplicate = Crop.query.filter(
+        db.func.lower(Crop.name_en) == name_en.casefold(),
+        Crop.id != crop_id,
+    ).first()
+    if duplicate:
+        flash(t["crop_duplicate"], "error")
+        return redirect(url_for("dashboard.settings"))
+
+    uploaded_file = request.files.get("photo")
+    new_photo = None
+    image_dir = Path(current_app.config["CROP_IMAGE_DIR"])
+    if uploaded_file and uploaded_file.filename:
+        try:
+            new_photo = store_uploaded_crop_photo(uploaded_file, crop_id, image_dir)
+        except CropPhotoValidationError as error:
+            flash(str(error), "error")
+            return redirect(url_for("dashboard.settings"))
+
+    old_filename = crop.photo_filename
+    crop.name_en = name_en
+    crop.name_bisaya = name_bisaya
+    if new_photo:
+        crop.photo_filename = new_photo.filename
+        crop.photo_attribution = new_photo.attribution
+        crop.photo_license = new_photo.license
+        crop.photo_source_url = new_photo.source_url
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        if new_photo:
+            remove_crop_photo(new_photo.filename, image_dir)
+        raise
+
+    if new_photo and old_filename:
+        try:
+            remove_crop_photo(old_filename, image_dir)
+        except OSError:
+            current_app.logger.exception("Could not remove the previous photo for crop id %s", crop_id)
+            flash(t["crop_photo_cleanup_failed"], "warning")
+    flash(t["crop_updated"], "success")
+    return redirect(url_for("dashboard.settings"))
+
+
+@dashboard_bp.route("/admin/crops/<int:crop_id>/delete", methods=["POST"])
+@admin_required
+def delete_crop(crop_id):
+    lang = session.get("language", "bis")
+    t = {**TRANSLATIONS[lang], **RECORDS_TRANSLATIONS[lang]}
+    crop = db.session.get(Crop, crop_id)
+    if crop is None:
+        flash(t["crop_missing"], "error")
+        return redirect(url_for("dashboard.settings"))
+
+    has_history = any((
+        PriceRecord.query.filter_by(crop_id=crop_id).first(),
+        ModelRun.query.filter_by(crop_id=crop_id).first(),
+        Forecast.query.filter_by(crop_id=crop_id).first(),
+        AuditLog.query.filter_by(crop_id=crop_id).first(),
+    ))
+    if has_history:
+        crop.is_active = False
+        db.session.commit()
+        flash(t["crop_archived"], "success")
+        return redirect(url_for("dashboard.settings"))
+
+    filename = crop.photo_filename
+    db.session.delete(crop)
+    db.session.commit()
+    if filename:
+        try:
+            remove_crop_photo(filename, Path(current_app.config["CROP_IMAGE_DIR"]))
+        except OSError:
+            current_app.logger.exception("Could not remove the photo for deleted crop id %s", crop_id)
+            flash(t["crop_photo_cleanup_failed"], "warning")
+    flash(t["crop_deleted"], "success")
+    return redirect(url_for("dashboard.settings"))
+
+
+@dashboard_bp.route("/admin/crops/<int:crop_id>/restore", methods=["POST"])
+@admin_required
+def restore_crop(crop_id):
+    lang = session.get("language", "bis")
+    t = {**TRANSLATIONS[lang], **RECORDS_TRANSLATIONS[lang]}
+    crop = db.session.get(Crop, crop_id)
+    if crop is None:
+        flash(t["crop_missing"], "error")
+    else:
+        crop.is_active = True
+        db.session.commit()
+        flash(t["crop_restored"], "success")
+    return redirect(url_for("dashboard.settings"))
 
 
 @dashboard_bp.route("/admin/users", methods=["GET", "POST"])

@@ -21,6 +21,7 @@
 </form>
 <section class="form-card">
   <h2>{{ t.add_crop }}</h2>
+  <p class="quality-explanation">{{ t.crop_photo_auto_help }}</p>
   <form method="post" class="settings-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="advisory_threshold_pct" value="{{ threshold }}">
@@ -36,6 +37,50 @@
 </section>
 <section class="form-card">
   <h2>{{ t.crop_list }}</h2>
-  <ul class="crop-list">{% for crop in crops %}<li>{{ crop.name_en }} / {{ crop.name_bisaya }}</li>{% endfor %}</ul>
+  <p class="quality-explanation">{{ t.crop_delete_help }}</p>
+  <div class="crop-management-list">
+    {% for crop in crops %}
+    <article class="crop-management-item">
+      <header class="crop-management-heading">
+        {% if crop.photo_filename %}
+        <img class="crop-admin-photo" src="{{ url_for('dashboard.crop_photo', crop_id=crop.id) }}"
+             alt="{{ crop.name_en }}">
+        {% endif %}
+        <div>
+          <h3>{{ crop.name_en }} / {{ crop.name_bisaya }}</h3>
+          <span class="status-badge">{{ t.crop_active if crop.is_active else t.crop_archived_label }}</span>
+          {% if crop.photo_attribution %}
+          <p class="crop-photo-credit">
+            {{ common_t.photo_by }} {{ crop.photo_attribution }}{% if crop.photo_license %} · {{ crop.photo_license }}{% endif %}
+            {% if crop.photo_source_url %}<a href="{{ crop.photo_source_url }}" target="_blank" rel="noopener">{{ common_t.photo_source }}</a>{% endif %}
+          </p>
+          {% endif %}
+        </div>
+      </header>
+      <form method="post" enctype="multipart/form-data" class="settings-form crop-edit-form"
+            action="{{ url_for('dashboard.edit_crop', crop_id=crop.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>{{ t.english_crop_name }}<input name="crop_name" maxlength="80" value="{{ crop.name_en }}" required></label>
+        <label>{{ t.bisaya_crop_name }}<input name="crop_name_bisaya" maxlength="80" value="{{ crop.name_bisaya }}" required></label>
+        <label>{{ t.crop_photo_upload }}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <small>{{ t.crop_photo_upload_help }}</small>
+        <button type="submit">{{ t.save_crop }}</button>
+      </form>
+      <div class="crop-management-actions">
+        <form method="post" action="{{ url_for('dashboard.delete_crop', crop_id=crop.id) }}"
+              onsubmit="return confirm('{{ t.crop_delete_confirm }}');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="danger" type="submit">{{ t.delete_crop }}</button>
+        </form>
+        {% if not crop.is_active %}
+        <form method="post" action="{{ url_for('dashboard.restore_crop', crop_id=crop.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">{{ t.restore_crop }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
 </section>
 {% endblock %}

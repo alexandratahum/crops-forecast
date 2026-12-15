@@ -19,3 +19,5 @@ services:
         value: sqlite:////var/data/crop_advisory.db
       - key: MODEL_DIR
         value: /var/data/ml_models
+      - key: CROP_IMAGE_DIR
+        value: /var/data/crop_images
