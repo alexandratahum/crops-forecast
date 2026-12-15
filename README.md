@@ -59,24 +59,27 @@ Run `python scripts/train_all.py`, or use **Admin > Models and Accuracy Report >
 
 ## Online deployment and Android app
 
-The Flask dashboard is the mobile app's hosted backend. Deploy this project to a Python host that supports a persistent volume and HTTPS, then configure:
+The Flask dashboard is the mobile app's hosted backend. The dashboard and admin pages adapt to phone and desktop screen sizes. There is no root `app.py`; the application factory is `app/__init__.py` and the production WSGI entry point is `wsgi.py`. The `render.yaml` Blueprint configures a Render Python web service with Gunicorn, a `/healthz` health check, and persistent storage for SQLite and trained models. Render terminates HTTPS for the service; the generated hostname is only known after deployment.
 
-- `SECRET_KEY`: a long, random secret value.
-- `ADMIN_PASSWORD`: a strong password used when you first run `python scripts/seed_db.py`.
-- `DATABASE_URL`: a persistent SQLAlchemy database URL. For a persistent-volume SQLite setup, an example is `sqlite:////var/data/crop_advisory.db`.
-- `MODEL_DIR`: a persistent directory for trained model files, for example `/var/data/ml_models`.
+To deploy:
 
-The included `Procfile` starts the app with Gunicorn through `wsgi.py`. Mount persistent storage for both the database and model directory; ephemeral filesystems can lose price history and trained XGBoost models on redeploy. Run the seed command once after configuring the environment, log in, upload verified MAO/DA weekly price records, and train the XGBoost models. Each forecast needs at least 57 weekly records for its crop. The application does not currently have a live market-price feed: updated prices must be entered or uploaded by an administrator.
+1. In Render, create a **Blueprint** and connect `alexandratahum/crops-forecast` on its `main` branch. Review `render.yaml` and provide a strong `ADMIN_PASSWORD` when prompted. The Blueprint generates `SECRET_KEY`, configures a persistent disk at `/var/data`, and runs the database seed hook once after the first successful deploy. Render's default web compute plan and persistent disk may incur charges.
+2. Deploy and wait for the service and initial seed hook to complete. The app creates the five crop choices on startup, but intentionally seeds no price records.
+3. Open the HTTPS service URL and verify `/healthz` returns `{"status":"ok"}`.
+4. Sign in, upload verified MAO/DA weekly price records, then train the XGBoost models. Forecasts need at least 57 weekly records per crop. The app has no live market-price feed: an administrator must enter or upload updated records.
 
-After deployment, use the provider's HTTPS hostname as the app's fixed base URL. Build the Android app with that URL embedded (replace the placeholder with your deployed hostname):
+If configuring a Render Web Service manually, use Root Directory `.`, Build Command `pip install -r requirements.txt`, and Start Command `gunicorn --bind 0.0.0.0:$PORT wsgi:app`. These values are also in `render.yaml`.
+
+The Android app defaults to `https://crops-price-forecast.onrender.com`. Its URL is centralized in `mobile_app/lib/config/api_config.dart` and can be overridden at build time with `API_BASE_URL`. To build the APK for the configured backend:
 
 ```powershell
 cd mobile_app
+flutter clean
 flutter pub get
-flutter build apk --release --dart-define="CROP_ADVISORY_API_BASE_URL=https://<YOUR_DEPLOYED_HOSTNAME>"
+flutter build apk --release
 ```
 
-The mobile app checks `/healthz`, loads the dashboard automatically, and retries after connectivity returns or every 15 seconds while unavailable. It does not show a server-address form. Do not use a local, localhost, or HTTP URL.
+For another deployment, override the URL with `--dart-define=API_BASE_URL=https://your-deployed-host`. The app validates HTTPS/public-host configuration, allows up to 90 seconds for `/healthz` so a sleeping hosted service can wake, and offers Retry plus automatic reconnects. Never use localhost, an IP address, or a local Wi-Fi host.
 
 The app logo is available as an SVG at `mobile_app/assets/crop_advisory_logo.svg`; Android uses the matching vector drawable as its launcher icon.
 

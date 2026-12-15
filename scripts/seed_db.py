@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app import create_app
-from app.models import db, User, Crop, Setting
+from app.models import db, User, Setting
 from werkzeug.security import generate_password_hash
 
 
@@ -29,19 +29,6 @@ def seed():
             )
             db.session.add(admin)
 
-        crops = [
-            ("Tomato", "Kamatis"),
-            ("Eggplant", "Talong"),
-            ("String beans", "Sitaw"),
-            ("Ampalaya", "Ampalaya"),
-            ("Corn", "Mais"),
-        ]
-        for en, bis in crops:
-            crop = Crop.query.filter_by(name_en=en).first()
-            if not crop:
-                crop = Crop(name_en=en, name_bisaya=bis, unit="PHP/kg", is_active=True)
-                db.session.add(crop)
-                db.session.flush()
         for key, value in (("advisory_threshold_pct", "5.0"), ("volatility_limit", "0.15")):
             if not Setting.query.filter_by(key=key).first():
                 db.session.add(Setting(key=key, value=value))

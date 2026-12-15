@@ -3,11 +3,18 @@ from flask_login import LoginManager
 from flask_wtf import CSRFProtect
 from sqlalchemy import inspect, text
 from .config import Config
-from .models import db, User, Setting
+from .models import db, User, Crop, Setting
 from .translations import TRANSLATIONS
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
+DEFAULT_CROPS = (
+    ("Tomato", "Kamatis"),
+    ("Eggplant", "Talong"),
+    ("String beans", "Sitaw"),
+    ("Ampalaya", "Ampalaya"),
+    ("Corn", "Mais"),
+)
 
 
 def create_app(config_class=Config):
@@ -56,6 +63,14 @@ def create_app(config_class=Config):
         ):
             if db.session.get(Setting, key) is None:
                 db.session.add(Setting(key=key, value=value))
+        for name_en, name_bisaya in DEFAULT_CROPS:
+            if Crop.query.filter_by(name_en=name_en).first() is None:
+                db.session.add(Crop(
+                    name_en=name_en,
+                    name_bisaya=name_bisaya,
+                    unit="PHP/kg",
+                    is_active=True,
+                ))
         db.session.commit()
 
     return app

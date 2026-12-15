@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -7,11 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'config/api_config.dart';
+
 const _forest = Color(0xFF14532D);
 const _leaf = Color(0xFF2E7D32);
 const _cream = Color(0xFFFFFDF5);
 const _gold = Color(0xFFF9A825);
-const _apiBaseUrl = String.fromEnvironment('CROP_ADVISORY_API_BASE_URL');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,24 +69,7 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _canGoBack = false;
   int _progress = 0;
 
-  Uri? get _baseUri {
-    final value = _apiBaseUrl.trim();
-    if (value.isEmpty) return null;
-
-    final uri = Uri.tryParse(value);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.path.isNotEmpty && uri.path != '/') ||
-        _isLocalHost(uri.host)) {
-      return null;
-    }
-    return uri;
-  }
+  Uri? get _serverUri => ApiConfig.serverUri;
 
   @override
   void initState() {
@@ -128,12 +113,12 @@ class _DashboardPageState extends State<DashboardPage> {
           },
           onNavigationRequest: (request) {
             final target = Uri.tryParse(request.url);
-            final base = _baseUri;
+            final serverUri = _serverUri;
             if (target != null &&
-                base != null &&
-                target.scheme == base.scheme &&
-                target.host == base.host &&
-                target.port == base.port) {
+                serverUri != null &&
+                target.scheme == serverUri.scheme &&
+                target.host == serverUri.host &&
+                target.port == serverUri.port) {
               return NavigationDecision.navigate;
             }
             if (mounted) {
@@ -152,7 +137,7 @@ class _DashboardPageState extends State<DashboardPage> {
       _onConnectivityChanged,
     );
     _retryTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (_errorMessage != null && _baseUri != null) {
+      if (_errorMessage != null && _serverUri != null) {
         _checkBackend();
       }
     });
@@ -178,12 +163,11 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _checkBackend() async {
     if (!mounted || _checkingBackend) return;
-    final baseUri = _baseUri;
-    if (baseUri == null) {
+    final serverUri = _serverUri;
+    if (serverUri == null) {
       setState(() {
         _loading = false;
-        _errorMessage =
-            'The online HTTPS service URL is not configured in this app build.';
+        _errorMessage = ApiConfig.configurationError;
       });
       return;
     }
@@ -203,16 +187,22 @@ class _DashboardPageState extends State<DashboardPage> {
       }
 
       final response = await _httpClient
-          .get(baseUri.resolve('/healthz'))
-          .timeout(const Duration(seconds: 8));
+          .get(serverUri.resolve('/healthz'))
+          .timeout(const Duration(seconds: 90));
       if (response.statusCode != 200) {
         _setError(
-          'The Crop Advisory backend is unavailable. Please retry in a moment.',
+          'The Crop Advisory backend returned HTTP ${response.statusCode}. Please retry in a moment.',
+        );
+        return;
+      }
+      if (!_isHealthyResponse(response)) {
+        _setError(
+          'The Crop Advisory backend returned an invalid health-check response. Please retry.',
         );
         return;
       }
 
-      await _webViewController.loadRequest(baseUri.replace(path: '/'));
+      await _webViewController.loadRequest(serverUri.replace(path: '/'));
     } on SocketException {
       _setError(await _connectionErrorMessage());
     } on HandshakeException {
@@ -229,13 +219,27 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     } finally {
       _checkingBackend = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  bool _isHealthyResponse(http.Response response) {
+    try {
+      final body = jsonDecode(response.body);
+      return body is Map<String, dynamic> && body['status'] == 'ok';
+    } on FormatException {
+      return false;
     }
   }
 
   Future<String> _connectionErrorMessage() async {
-    final connectivity = await _connectivity.checkConnectivity();
-    if (!_isConnected(connectivity)) {
-      return 'No internet connection. Connect to Wi-Fi or mobile data to load the dashboard.';
+    try {
+      final connectivity = await _connectivity.checkConnectivity();
+      if (!_isConnected(connectivity)) {
+        return 'No internet connection. Connect to Wi-Fi or mobile data to load the dashboard.';
+      }
+    } on PlatformException {
+      return 'Could not verify the internet connection. Please retry.';
     }
     return 'The Crop Advisory backend is unavailable. Check your connection and retry.';
   }
@@ -264,7 +268,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final hasUrl = _baseUri != null;
+    final hasUrl = _serverUri != null;
     return PopScope(
       canPop: !_canGoBack,
       onPopInvokedWithResult: (didPop, _) {
@@ -378,19 +382,6 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
-}
-
-bool _isLocalHost(String host) {
-  final normalized = host.toLowerCase();
-  return InternetAddress.tryParse(normalized) != null ||
-      normalized == 'localhost' ||
-      normalized == '::1' ||
-      normalized.endsWith('.local') ||
-      normalized.startsWith('127.') ||
-      normalized.startsWith('10.') ||
-      normalized.startsWith('192.168.') ||
-      normalized.startsWith('169.254.') ||
-      RegExp(r'^172\.(1[6-9]|2[0-9]|3[01])\.').hasMatch(normalized);
 }
 
 class CropAdvisoryLogoPainter extends CustomPainter {
