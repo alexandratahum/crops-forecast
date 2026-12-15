@@ -5,6 +5,9 @@
        alt="A Filipino farmer working in a rice field in Bohol">
   <div class="login-form-panel">
     <h1>Login</h1>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="records-notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+    {% endfor %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Username <input name="username" autocomplete="username" required></label>

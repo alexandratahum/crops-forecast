@@ -129,7 +129,12 @@ label{display:flex;flex-direction:column}.selectors fieldset{border:0}
 .accuracy-report-table{min-width:850px}
 .users-table-wrap{margin-top:12px}
 .users-table{min-width:420px}
+.topbar nav .nav-logout{display:flex;margin-left:8px}
+.topbar nav .nav-logout button{min-height:0;margin:0;padding:6px 7px;border-radius:6px;background:transparent;color:white;font:inherit;font-weight:700;cursor:pointer}
+.topbar nav .nav-logout button:hover{background:rgba(255,255,255,.12)}
 @media(max-width:600px){
+  .topbar nav .nav-logout{margin:0}
+  .topbar nav .nav-logout button{width:100%;min-height:44px;padding:10px 12px;text-align:left;font-size:16px}
   button,.button{min-height:48px;font-size:16px}
   .login-form-panel button,.menu-toggle{min-height:48px}
   .selectors .forecast-submit{width:100%;min-height:48px;padding:10px 14px;font-size:16px}

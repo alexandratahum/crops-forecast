@@ -112,9 +112,10 @@ def test_dashboard_does_not_use_synthetic_demo_forecasts(client, app, monkeypatc
 
 
 def test_admin_route_redirects_to_login(client):
-    response = client.get("/admin/report")
-    assert response.status_code == 302
-    assert "/auth/login" in response.headers["Location"]
+    for path in ("/admin", "/admin/report"):
+        response = client.get(path)
+        assert response.status_code == 302
+        assert "/auth/login" in response.headers["Location"]
 
 
 def test_empty_model_report_shows_labeled_example_without_creating_runs(client, app):

@@ -1,8 +1,22 @@
-from flask import render_template, request, redirect, url_for, flash, session
+from urllib.parse import urlsplit
+
+from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required
 from werkzeug.security import check_password_hash
 from . import auth_bp
-from ..models import db, User
+from ..models import User
+
+
+def _safe_next_url(target: str | None) -> str | None:
+    if not target or "\\" in target:
+        return None
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return None
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.path.startswith("//"):
+        return None
+    return target
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -13,12 +27,17 @@ def login():
         user = User.query.filter_by(username=username, is_active=True).first()
         if user and check_password_hash(user.password_hash, password):
             login_user(user)
-            return redirect(request.args.get("next") or url_for("dashboard.index"))
+            next_url = _safe_next_url(request.args.get("next"))
+            if next_url:
+                return redirect(next_url)
+            if user.role == "admin":
+                return redirect(url_for("dashboard.admin_dashboard"))
+            return redirect(url_for("dashboard.index"))
         flash("Invalid username or password.", "error")
     return render_template("login.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()

@@ -3,6 +3,7 @@ from flask_login import LoginManager
 from flask_wtf import CSRFProtect
 from sqlalchemy import inspect, text
 from .config import Config
+from .admin_accounts import ensure_admin_account
 from .models import db, User, Crop, Setting
 from .translations import TRANSLATIONS
 
@@ -54,6 +55,16 @@ def create_app(config_class=Config):
                 connection.execute(text(
                     "ALTER TABLE price_record ADD COLUMN is_filled BOOLEAN NOT NULL DEFAULT 0"
                 ))
+        admin = ensure_admin_account(app.config.get("ADMIN_PASSWORD"))
+        if admin is None:
+            app.logger.warning(
+                "Admin account is not initialized. Set ADMIN_PASSWORD in the environment."
+            )
+        elif admin.role != "admin" or not admin.is_active:
+            app.logger.warning(
+                "The existing admin account is not active with the admin role. "
+                "Use the explicit admin password reset command to restore it."
+            )
         for key, value in (
             ("minimum_weeks", "104"),
             # 50% is an assumed default for flagging unusual weekly price jumps.
