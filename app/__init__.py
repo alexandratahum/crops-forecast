@@ -55,6 +55,24 @@ def create_app(config_class=Config):
                 connection.execute(text(
                     "ALTER TABLE price_record ADD COLUMN is_filled BOOLEAN NOT NULL DEFAULT 0"
                 ))
+        crop_columns = {column["name"] for column in inspect(db.engine).get_columns("crop")}
+        photo_columns = {
+            "photo_filename": "VARCHAR(255)",
+            "photo_attribution": "VARCHAR(255)",
+            "photo_license": "VARCHAR(100)",
+            "photo_source_url": "VARCHAR(500)",
+        }
+        missing_photo_columns = [
+            (column, column_type)
+            for column, column_type in photo_columns.items()
+            if column not in crop_columns
+        ]
+        if missing_photo_columns:
+            with db.engine.begin() as connection:
+                for column, column_type in missing_photo_columns:
+                    connection.execute(text(
+                        f"ALTER TABLE crop ADD COLUMN {column} {column_type}"
+                    ))
         admin = ensure_admin_account(app.config.get("ADMIN_PASSWORD"))
         if admin is None:
             app.logger.warning(
@@ -74,14 +92,16 @@ def create_app(config_class=Config):
         ):
             if db.session.get(Setting, key) is None:
                 db.session.add(Setting(key=key, value=value))
-        for name_en, name_bisaya in DEFAULT_CROPS:
-            if Crop.query.filter_by(name_en=name_en).first() is None:
-                db.session.add(Crop(
-                    name_en=name_en,
-                    name_bisaya=name_bisaya,
-                    unit="PHP/kg",
-                    is_active=True,
-                ))
+        if db.session.get(Setting, "default_crops_seeded") is None:
+            for name_en, name_bisaya in DEFAULT_CROPS:
+                if Crop.query.filter_by(name_en=name_en).first() is None:
+                    db.session.add(Crop(
+                        name_en=name_en,
+                        name_bisaya=name_bisaya,
+                        unit="PHP/kg",
+                        is_active=True,
+                    ))
+            db.session.add(Setting(key="default_crops_seeded", value="true"))
         db.session.commit()
 
     return app

@@ -57,6 +57,12 @@ python scripts\seed_db.py --reset-admin-password
 
 On Render, the Blueprint uses persistent SQLite at `/var/data/crop_advisory.db`. Set `ADMIN_PASSWORD` as a Render secret before deploying; the app initializes a missing admin account against that configured database without requiring a public account-creation endpoint. Only run the reset command in a trusted environment whose `DATABASE_URL` points to the production database. Changing the environment variable alone does not reset an existing password.
 
+## Crop catalog and photos
+
+Admins can add, edit, archive, restore, and delete crops from **Admin > Settings**. When a crop is added, the app searches Wikimedia Commons and saves a suitable real crop photo locally. It accepts attribution and share-alike Creative Commons licenses and public-domain images, and displays the artist, license, and source link. If no suitable photo is found, the crop is still saved and an administrator can upload a JPG, PNG, or WebP photo up to 4 MB from the crop editor.
+
+Photo files are stored in `CROP_IMAGE_DIR` rather than fetched from Wikimedia on every page view. The Render Blueprint sets this to `/var/data/crop_images` on the persistent disk; keep it on persistent storage when changing the deployment configuration. Crops without linked prices, model runs, forecasts, or audit history are permanently deleted. Crops with history are archived so existing data remains intact, and can be restored later.
+
 ## Upload real MAO or DA data
 
 Use **Admin > Price Records > CSV Upload**. The CSV must contain `crop,week_start_date,price_per_kg,source`. Dates must be Mondays, prices must be positive, and `source` must be `MAO`, `DA_Bantay_Presyo`, or `DA_Caraga`. Review the preview before saving valid rows. The template is available in the records page. Models require at least 57 weekly records per crop; forecasts remain unavailable until enough real history is loaded and training succeeds.
@@ -72,7 +78,7 @@ The Flask dashboard is the mobile app's hosted backend. The dashboard and admin 
 To deploy:
 
 1. In Render, create a **Blueprint** and connect `alexandratahum/crops-forecast` on its `main` branch. Review `render.yaml` and set a strong `ADMIN_PASSWORD` as a secret. The Blueprint generates `SECRET_KEY`, configures a persistent SQLite database at `/var/data/crop_advisory.db`, and runs the database seed hook once after the first successful deploy. Render's default web compute plan and persistent disk may incur charges.
-2. Deploy and wait for the service and initial seed hook to complete. If the `admin` account is missing, application startup creates it from `ADMIN_PASSWORD`; it does not overwrite an existing password. The app creates the five crop choices on startup, but intentionally seeds no price records.
+2. Deploy and wait for the service and initial seed hook to complete. If the `admin` account is missing, application startup creates it from `ADMIN_PASSWORD`; it does not overwrite an existing password. The app seeds the five default crop choices once, but intentionally seeds no price records.
 3. Open the HTTPS service URL and verify `/healthz` returns `{"status":"ok"}`.
 4. Sign in, upload verified MAO/DA weekly price records, then train the XGBoost models. Forecasts need at least 57 weekly records per crop. The app has no live market-price feed: an administrator must enter or upload updated records.
 

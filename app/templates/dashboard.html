@@ -10,13 +10,30 @@
   {% if item.name_en == 'String beans' %}
     {% set crop_key = 'string-beans' %}
   {% endif %}
-  <a class="crop-card {% if crop and item.id == crop.id %}selected{% endif %}"
-     href="{{ url_for('dashboard.index', crop=item.id, horizon=horizon) }}"
-     aria-current="{% if crop and item.id == crop.id %}true{% endif %}">
-    <img src="{{ url_for('static', filename='crops/' ~ crop_key ~ '.jpg') }}"
-         alt="{{ item.name_bisaya if lang == 'bis' else item.name_en }}">
-    <strong>{{ item.name_bisaya if lang == 'bis' else item.name_en }}</strong>
-  </a>
+  <div class="crop-card-item">
+    <a class="crop-card {% if crop and item.id == crop.id %}selected{% endif %}"
+       href="{{ url_for('dashboard.index', crop=item.id, horizon=horizon) }}"
+       aria-current="{% if crop and item.id == crop.id %}true{% else %}false{% endif %}">
+      {% if item.photo_filename %}
+      <img src="{{ url_for('dashboard.crop_photo', crop_id=item.id) }}"
+           alt="{{ item.name_bisaya if lang == 'bis' else item.name_en }}">
+      {% elif crop_key in ['tomato', 'eggplant', 'string-beans', 'ampalaya', 'corn'] %}
+      <img src="{{ url_for('static', filename='crops/' ~ crop_key ~ '.jpg') }}"
+           alt="{{ item.name_bisaya if lang == 'bis' else item.name_en }}">
+      {% else %}
+      <div class="crop-photo-placeholder" role="img" aria-label="{{ common_t.crop_photo_unavailable }}">
+        {{ common_t.crop_photo_unavailable }}
+      </div>
+      {% endif %}
+      <strong>{{ item.name_bisaya if lang == 'bis' else item.name_en }}</strong>
+    </a>
+    {% if item.photo_attribution %}
+    <small class="crop-photo-credit">
+      {{ common_t.photo_by }} {{ item.photo_attribution }}{% if item.photo_license %} · {{ item.photo_license }}{% endif %}
+      {% if item.photo_source_url %}<a href="{{ item.photo_source_url }}" target="_blank" rel="noopener">{{ common_t.photo_source }}</a>{% endif %}
+    </small>
+    {% endif %}
+  </div>
   {% endfor %}
 </section>
 <form class="selectors" method="get">

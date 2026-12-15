@@ -22,6 +22,10 @@ class Crop(db.Model):
     name_bisaya = db.Column(db.String(80), nullable=False)
     unit = db.Column(db.String(20), nullable=False, default="PHP/kg")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    photo_filename = db.Column(db.String(255), nullable=True)
+    photo_attribution = db.Column(db.String(255), nullable=True)
+    photo_license = db.Column(db.String(100), nullable=True)
+    photo_source_url = db.Column(db.String(500), nullable=True)
 
 
 class PriceRecord(db.Model):
