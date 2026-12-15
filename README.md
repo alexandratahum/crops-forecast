@@ -63,7 +63,7 @@ Use **Admin > Price Records > CSV Upload**. The CSV must contain `crop,week_star
 
 ## Retraining
 
-Run `python scripts/train_all.py`, or use **Admin > Models and Accuracy Report > Train / Retrain Models**. Retraining trains one XGBoost model for each active crop and 1–4-week horizon. If there are no training runs, the report displays a clearly labeled illustrative row; it is not saved, exported, or used for forecasts. Public forecasts are never substituted with synthetic demo predictions.
+Run `python scripts/train_all.py`, or use **Admin > Models and Accuracy Report > Train / Retrain Models**. Retraining trains one XGBoost model for each active crop and 1–4-week horizon. If there are no training runs, the report displays a no-results message without dummy rows. Public forecasts are never substituted with synthetic demo predictions.
 
 ## Online deployment and Android app
 

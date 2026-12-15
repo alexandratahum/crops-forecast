@@ -3,11 +3,12 @@
 <h1>Models and Accuracy Report</h1>
 <form method="post" action="{{ url_for('dashboard.train_models') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Train / Retrain Models</button></form>
 <a class="button" href="{{ url_for('dashboard.report_csv') }}">Export CSV</a>
-{% if not runs %}
-<aside class="sample-banner" role="note">
-  SAMPLE OUTPUT ONLY — These illustrative values are not from your data or a trained model and are never used for dashboard forecasts. Upload real weekly prices and train models to see actual results. Export CSV includes actual training runs only.
-</aside>
-{% endif %}
 <div class="table-wrap"><table class="accuracy-report-table"><thead><tr><th>Crop ID</th><th>Horizon</th><th>XGB MAE</th><th>XGB RMSE</th><th>XGB MAPE</th><th>Naive MAE</th><th>Beat Baseline</th><th>Wilcoxon p</th></tr></thead>
-<tbody>{% if runs %}{% for run in runs %}<tr><td>{{ run.crop_id }}</td><td>{{ run.horizon_weeks }}</td><td>{{ "%.3f"|format(run.xgb_mae or 0) }}</td><td>{{ "%.3f"|format(run.xgb_rmse or 0) }}</td><td>{{ "%.2f"|format(run.xgb_mape or 0) }}%</td><td>{{ "%.3f"|format(run.naive_mae or 0) }}</td><td>{% if run.beats_baseline %}<span class="badge">Yes</span>{% else %}No{% endif %}</td><td>{{ "%.4f"|format(run.wilcoxon_p_value or 1) }}</td></tr>{% endfor %}{% else %}<tr class="sample-output-row"><td>Example only</td><td>1 week</td><td>2.150</td><td>2.890</td><td>4.65%</td><td>3.120</td><td>Yes (example)</td><td>0.0312 (example)</td></tr>{% endif %}</tbody></table></div>
+<tbody>
+{% for run in runs %}
+<tr><td>{{ run.crop_id }}</td><td>{{ run.horizon_weeks }}</td><td>{{ "%.3f"|format(run.xgb_mae or 0) }}</td><td>{{ "%.3f"|format(run.xgb_rmse or 0) }}</td><td>{{ "%.2f"|format(run.xgb_mape or 0) }}%</td><td>{{ "%.3f"|format(run.naive_mae or 0) }}</td><td>{% if run.beats_baseline %}<span class="badge">Yes</span>{% else %}No{% endif %}</td><td>{{ "%.4f"|format(run.wilcoxon_p_value or 1) }}</td></tr>
+{% else %}
+<tr><td colspan="8">No model results yet. Train models to display actual results.</td></tr>
+{% endfor %}
+</tbody></table></div>
 {% endblock %}
