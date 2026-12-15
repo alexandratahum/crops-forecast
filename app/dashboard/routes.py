@@ -72,6 +72,18 @@ def language(lang):
     return redirect(request.referrer or url_for("dashboard.index"))
 
 
+@dashboard_bp.route("/admin")
+@admin_required
+def admin_dashboard():
+    return render_template(
+        "admin_dashboard.html",
+        active_crop_count=Crop.query.filter_by(is_active=True).count(),
+        price_record_count=PriceRecord.query.count(),
+        model_run_count=ModelRun.query.count(),
+        user_count=User.query.count(),
+    )
+
+
 @dashboard_bp.route("/admin/train", methods=["POST"])
 @admin_required
 def train_models():

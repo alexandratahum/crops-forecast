@@ -37,6 +37,7 @@ def test_admin_navigation_shows_admin_tools():
     content = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert 'href="/admin"' in content
     assert 'href="/admin/records"' in content
     assert 'href="/admin/report"' in content
     assert 'href="/admin/settings"' in content
@@ -61,6 +62,7 @@ def test_viewer_navigation_hides_admin_tools():
     content = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert 'href="/admin"' not in content
     assert 'href="/admin/records"' not in content
     assert 'href="/admin/report"' not in content
     assert 'href="/admin/settings"' not in content

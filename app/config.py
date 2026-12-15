@@ -12,6 +12,7 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-me")
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", f"sqlite:///{INSTANCE_DIR / 'crop_advisory.db'}")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
     WTF_CSRF_ENABLED = True
     ADVISORY_THRESHOLD = float(os.getenv("ADVISORY_THRESHOLD", "5.0"))
     VOLATILITY_LIMIT = float(os.getenv("VOLATILITY_LIMIT", "0.15"))
@@ -20,4 +21,5 @@ class Config:
 class TestingConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    ADMIN_PASSWORD = None
     WTF_CSRF_ENABLED = False

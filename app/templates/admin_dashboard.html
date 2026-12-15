@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard · Crop Price Advisory{% endblock %}
+{% block content %}
+<header class="records-heading">
+  <div>
+    <h1>Admin Dashboard</h1>
+    <p>Manage crop data, forecasts, reports, and user accounts.</p>
+  </div>
+</header>
+
+<section class="quality-section" aria-label="System overview">
+  <div class="quality-grid">
+    <article class="quality-card">
+      <header><h3>Active crops</h3><span class="status-badge">{{ active_crop_count }}</span></header>
+      <p>Maintain available crop records and forecasting settings.</p>
+      <a class="button" href="{{ url_for('dashboard.settings') }}">Manage crops</a>
+    </article>
+    <article class="quality-card">
+      <header><h3>Historical prices</h3><span class="status-badge">{{ price_record_count }}</span></header>
+      <p>Review and update verified weekly crop prices.</p>
+      <a class="button" href="{{ url_for('records.index') }}">Manage price records</a>
+    </article>
+    <article class="quality-card">
+      <header><h3>Forecasting results</h3><span class="status-badge">{{ model_run_count }}</span></header>
+      <p>View model accuracy and forecasting reports.</p>
+      <a class="button" href="{{ url_for('dashboard.report') }}">View reports</a>
+    </article>
+    <article class="quality-card">
+      <header><h3>User accounts</h3><span class="status-badge">{{ user_count }}</span></header>
+      <p>Review and manage application accounts.</p>
+      <a class="button" href="{{ url_for('dashboard.users') }}">Manage users</a>
+    </article>
+  </div>
+</section>
+
+<section class="records-actions" aria-label="Dashboard actions">
+  <a class="button button-secondary" href="{{ url_for('dashboard.index') }}">View public forecasts</a>
+  <a class="button button-secondary" href="{{ url_for('dashboard.report_csv') }}">Export reports to CSV</a>
+</section>
+{% endblock %}
