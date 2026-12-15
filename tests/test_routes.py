@@ -118,7 +118,7 @@ def test_admin_route_redirects_to_login(client):
         assert "/auth/login" in response.headers["Location"]
 
 
-def test_empty_model_report_shows_labeled_example_without_creating_runs(client, app):
+def test_empty_model_report_shows_no_results_without_creating_runs(client, app):
     with app.app_context():
         db.session.add(User(
             username="admin",
@@ -134,14 +134,15 @@ def test_empty_model_report_shows_labeled_example_without_creating_runs(client, 
     content = html.unescape(response.get_data(as_text=True))
 
     assert response.status_code == 200
-    assert "SAMPLE OUTPUT ONLY" in content
-    assert "Example only" in content
-    assert "2.150" in content
+    assert "No model results yet." in content
+    assert "SAMPLE OUTPUT ONLY" not in content
+    assert "Example only" not in content
+    assert "2.150" not in content
     with app.app_context():
         assert ModelRun.query.count() == 0
 
 
-def test_model_report_hides_example_when_real_runs_exist(client, app):
+def test_model_report_shows_real_runs_without_example_content(client, app):
     with app.app_context():
         crop = Crop(name_en="Tomato", name_bisaya="Kamatis")
         db.session.add(crop)
