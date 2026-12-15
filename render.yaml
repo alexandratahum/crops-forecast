@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: crops-forecast
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /healthz
+    initialDeployHook: python scripts/seed_db.py
+    disk:
+      name: crop-advisory-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        value: sqlite:////var/data/crop_advisory.db
+      - key: MODEL_DIR
+        value: /var/data/ml_models

@@ -20,8 +20,12 @@
       <a href="{{ url_for('dashboard.language', lang='en') }}">English</a>
       <a href="{{ url_for('dashboard.index') }}" aria-label="Back to dashboard">← Dashboard</a>
       {% if current_user.is_authenticated %}
-        <a href="{{ url_for('records.index') }}">Records</a>
-        <a href="{{ url_for('dashboard.report') }}">Report</a>
+        {% if current_user.role == 'admin' %}
+          <a href="{{ url_for('records.index') }}">{{ common_t.records }}</a>
+          <a href="{{ url_for('dashboard.report') }}">{{ common_t.report }}</a>
+          <a href="{{ url_for('dashboard.settings') }}">{{ common_t.settings }}</a>
+          <a href="{{ url_for('dashboard.users') }}">{{ common_t.users }}</a>
+        {% endif %}
         <a href="{{ url_for('auth.logout') }}">Logout</a>
       {% else %}
         <a href="{{ url_for('auth.login') }}">Login</a>
