@@ -68,6 +68,7 @@ def test_login_page_has_fullscreen_farmer_background_and_floating_form(client):
     assert 'class="login-background"' in content
     assert "A Filipino farmer working in a rice field in Bohol" in content
     assert 'class="login-form-panel"' in content
+    assert "Admin username:" not in content
 
 
 def test_dashboard_does_not_substitute_latest_price_for_missing_model(client, app):
@@ -114,6 +115,63 @@ def test_admin_route_redirects_to_login(client):
     response = client.get("/admin/report")
     assert response.status_code == 302
     assert "/auth/login" in response.headers["Location"]
+
+
+def test_empty_model_report_shows_labeled_example_without_creating_runs(client, app):
+    with app.app_context():
+        db.session.add(User(
+            username="admin",
+            password_hash=generate_password_hash("secret"),
+            full_name="Admin",
+            role="admin",
+            is_active=True,
+        ))
+        db.session.commit()
+
+    client.post("/auth/login", data={"username": "admin", "password": "secret"})
+    response = client.get("/admin/report")
+    content = html.unescape(response.get_data(as_text=True))
+
+    assert response.status_code == 200
+    assert "SAMPLE OUTPUT ONLY" in content
+    assert "Example only" in content
+    assert "2.150" in content
+    with app.app_context():
+        assert ModelRun.query.count() == 0
+
+
+def test_model_report_hides_example_when_real_runs_exist(client, app):
+    with app.app_context():
+        crop = Crop(name_en="Tomato", name_bisaya="Kamatis")
+        db.session.add(crop)
+        db.session.flush()
+        db.session.add(ModelRun(
+            crop_id=crop.id,
+            horizon_weeks=1,
+            xgb_mae=1.25,
+            xgb_rmse=1.8,
+            xgb_mape=3.45,
+            naive_mae=2.1,
+            beats_baseline=True,
+            wilcoxon_p_value=0.0312,
+        ))
+        db.session.add(User(
+            username="admin",
+            password_hash=generate_password_hash("secret"),
+            full_name="Admin",
+            role="admin",
+            is_active=True,
+        ))
+        db.session.commit()
+
+    client.post("/auth/login", data={"username": "admin", "password": "secret"})
+    response = client.get("/admin/report")
+    content = html.unescape(response.get_data(as_text=True))
+
+    assert response.status_code == 200
+    assert "SAMPLE OUTPUT ONLY" not in content
+    assert "Example only" not in content
+    assert "1.250" in content
 
 
 def test_viewer_cannot_access_admin(client, app):

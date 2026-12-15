@@ -21,7 +21,7 @@ The app does not connect to a live market-price feed. Public forecasts are shown
 ```powershell
 cd crop-price-advisory
 py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 # Set SECRET_KEY and ADMIN_PASSWORD in .env before seeding.
 .\.venv\Scripts\python.exe scripts\seed_db.py
@@ -35,7 +35,7 @@ Copy-Item .env.example .env
 cd crop-price-advisory
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
 # Set SECRET_KEY and ADMIN_PASSWORD in .env before seeding.
 python scripts/seed_db.py
@@ -55,7 +55,7 @@ Use **Admin > Price Records > CSV Upload**. The CSV must contain `crop,week_star
 
 ## Retraining
 
-Run `python scripts/train_all.py`, or use **Admin > Models and Accuracy Report > Train / Retrain Models**. Retraining trains one XGBoost model for each active crop and 1–4-week horizon. Public forecasts are never substituted with synthetic demo predictions.
+Run `python scripts/train_all.py`, or use **Admin > Models and Accuracy Report > Train / Retrain Models**. Retraining trains one XGBoost model for each active crop and 1–4-week horizon. If there are no training runs, the report displays a clearly labeled illustrative row; it is not saved, exported, or used for forecasts. Public forecasts are never substituted with synthetic demo predictions.
 
 ## Online deployment and Android app
 
@@ -86,6 +86,7 @@ The app logo is available as an SVG at `mobile_app/assets/crop_advisory_logo.svg
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
 pytest -q
 ```
 
